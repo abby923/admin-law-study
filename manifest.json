@@ -1,0 +1,10 @@
+{
+  "name": "行政法體系研習室",
+  "short_name": "行政法研習室",
+  "description": "依莊國榮、陳宗憶《行政法》四篇十八章脈絡編製，含常考考點、畫重點筆記、案例實戰、申論擬答、選擇題庫與翻轉記憶卡。",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#F7F4EE",
+  "theme_color": "#1E3A5F",
+  "lang": "zh-Hant"
+}
