@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="theme-color" content="#1E3A5F" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="行政法研習室" />
+  <title>行政法體系研習室｜依莊國榮、陳宗憶《行政法》脈絡編製</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&family=Noto+Serif+TC:wght@600;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <button id="sidebarToggle" class="icon-btn mobile-only" aria-label="展開章節目錄" title="展開章節目錄">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+        <div class="brand" id="brandHome" role="button" tabindex="0">
+          <div class="brand-seal">法</div>
+          <div class="brand-text">
+            <span class="brand-title">行政法體系研習室</span>
+            <span class="brand-sub">莊國榮・陳宗憶《行政法》四篇十八章脈絡</span>
+          </div>
+        </div>
+      </div>
+
+      <nav class="main-nav" aria-label="主要學習模式">
+        <button class="nav-pill active" data-view="overview">總覽</button>
+        <button class="nav-pill" data-view="chapter">章節精讀</button>
+        <button class="nav-pill" data-view="cases">案例實戰</button>
+        <button class="nav-pill" data-view="essays">申論擬答</button>
+        <button class="nav-pill" data-view="quiz">選擇題</button>
+        <button class="nav-pill" data-view="flashcards">記憶卡</button>
+        <button class="nav-pill" data-view="notebook">重點筆記本</button>
+      </nav>
+
+      <div class="topbar-right">
+        <div class="search-box">
+          <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input type="search" id="globalSearchInput" placeholder="搜尋章節、法條、釋字、筆記..." autocomplete="off" />
+          <div id="searchDropdown" class="search-dropdown hidden"></div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Body Layout -->
+    <div class="workspace">
+      <!-- Left Syllabus Sidebar -->
+      <aside id="sidebar" class="sidebar" aria-label="四篇十八章目錄">
+        <div class="sidebar-header">
+          <div class="sidebar-progress-row">
+            <span class="sidebar-label">全書研讀進度</span>
+            <span id="sidebarProgressText" class="sidebar-progress-num">0 / 18 章</span>
+          </div>
+          <div class="progress-track">
+            <div id="sidebarProgressBar" class="progress-fill" style="width: 0%"></div>
+          </div>
+          <div class="sidebar-hl-tip">
+            🖍️ 閱讀時「反白選取文字」即可畫螢光筆與寫重點註解
+          </div>
+        </div>
+
+        <div id="syllabusTree" class="syllabus-tree">
+          <!-- Populated dynamically by app.js -->
+        </div>
+
+        <div class="sidebar-footer">
+          <button id="openSyncModalBtn" class="ghost-btn" title="跨裝置同步／匯出與匯入全部紀錄">跨裝置同步</button>
+          <button id="exportProgressBtn" class="ghost-btn" title="匯出 Markdown 筆記">匯出筆記</button>
+          <button id="resetProgressBtn" class="ghost-btn danger-text" title="重設所有進度">重設</button>
+        </div>
+      </aside>
+
+      <div id="sidebarBackdrop" class="sidebar-backdrop hidden"></div>
+
+      <!-- Main Content Area -->
+      <main id="mainContent" class="main-content">
+        <!-- Rendered dynamically per view -->
+      </main>
+    </div>
+  </div>
+
+  <!-- Floating Text Selection Highlighter Toolbar -->
+  <div id="hlToolbar" class="hl-toolbar hidden" role="toolbar" aria-label="畫重點工具列">
+    <button class="hl-color-btn" data-hl-color="yellow" title="黃色螢光筆（必考重點）">
+      <span class="hl-swatch swatch-yellow"></span>黃色
+    </button>
+    <button class="hl-color-btn" data-hl-color="pink" title="粉紅螢光筆（陷阱提醒）">
+      <span class="hl-swatch swatch-pink"></span>陷阱
+    </button>
+    <button class="hl-color-btn" data-hl-color="green" title="綠色螢光筆（關鍵法條）">
+      <span class="hl-swatch swatch-green"></span>法條
+    </button>
+    <span class="hl-divider"></span>
+    <button class="hl-action-btn" id="hlAddNoteBtn" title="畫重點並寫下自己的註解或口訣">✍️ 寫重點</button>
+  </div>
+
+  <!-- Existing Highlight Inspector / Editor Modal -->
+  <div id="hlModalBackdrop" class="modal-backdrop hidden">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="hlModalTitle">
+      <div class="modal-header">
+        <h3 id="hlModalTitle">編輯重點與註解</h3>
+        <button id="hlModalClose" class="icon-btn" aria-label="關閉">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="hlModalQuote" class="hl-modal-quote"></div>
+        <div style="margin-bottom:12px;">
+          <div style="font-size:12.5px;font-weight:700;color:var(--ink-secondary);margin-bottom:6px;">螢光筆顏色：</div>
+          <div class="hl-color-picker">
+            <button type="button" class="hl-pick-chip" data-pick-color="yellow"><span class="hl-swatch swatch-yellow"></span>必考重點（黃）</button>
+            <button type="button" class="hl-pick-chip" data-pick-color="pink"><span class="hl-swatch swatch-pink"></span>陷阱注意（粉）</button>
+            <button type="button" class="hl-pick-chip" data-pick-color="green"><span class="hl-swatch swatch-green"></span>法條實務（綠）</button>
+          </div>
+        </div>
+        <div>
+          <label for="hlModalNoteInput" style="display:block;font-size:12.5px;font-weight:700;color:var(--ink-secondary);margin-bottom:6px;">我的重點註解／口訣／補充：</label>
+          <textarea id="hlModalNoteInput" class="notes-textarea" style="min-height:95px;" placeholder="寫下自己的理解、口訣或老師補充..."></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="hlModalDelete" class="btn btn-seal btn-sm">刪除這條畫線</button>
+        <div style="display:flex;gap:8px;">
+          <button id="hlModalCancel" class="btn btn-secondary btn-sm">取消</button>
+          <button id="hlModalSave" class="btn btn-primary btn-sm">儲存重點</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cross-Device Backup & Sync Modal -->
+  <div id="syncModalBackdrop" class="modal-backdrop hidden">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="syncModalTitle">
+      <div class="modal-header">
+        <h3 id="syncModalTitle">跨裝置同步學習紀錄（含畫線與重點筆記）</h3>
+        <button id="syncModalClose" class="icon-btn" aria-label="關閉">✕</button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size:13.5px;color:var(--ink-secondary);margin-bottom:12px;">
+          本學習網頁將你的<strong>章節進度、畫重點、註解、自訂重點卡、錯題本、記憶卡與申論草稿</strong>儲存在目前裝置瀏覽器中。換手機、平板或電腦閱讀時，可透過「備份檔」或「同步碼」一秒轉移！
+        </p>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;">
+          <button id="syncDownloadJsonBtn" class="btn btn-primary btn-sm">⬇️ 下載完整備份檔 (.json)</button>
+          <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
+            ⬆️ 匯入備份檔 (.json)
+            <input type="file" id="syncUploadJsonInput" accept=".json,application/json" class="hidden" />
+          </label>
+          <button id="syncCopyCodeBtn" class="btn btn-jade btn-sm">📋 複製同步碼</button>
+        </div>
+        <div>
+          <label for="syncCodeTextarea" style="display:block;font-size:12.5px;font-weight:700;color:var(--ink-secondary);margin-bottom:6px;">
+            或直接貼上另一台裝置的「同步碼」還原：
+          </label>
+          <textarea id="syncCodeTextarea" class="notes-textarea" style="min-height:90px;font-family:monospace;font-size:12px;" placeholder="貼上從另一台裝置複製的同步碼（JSON），再按下方「套用同步碼」..."></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <span></span>
+        <div style="display:flex;gap:8px;">
+          <button id="syncModalCancel" class="btn btn-secondary btn-sm">關閉</button>
+          <button id="syncApplyCodeBtn" class="btn btn-primary btn-sm">套用同步碼還原</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <!-- Data Scripts (classic scripts for seamless file:// & static hosting support) -->
+  <script src="data/meta.js"></script>
+  <script src="data/part1.js"></script>
+  <script src="data/part2.js"></script>
+  <script src="data/part3.js"></script>
+  <script src="data/part4.js"></script>
+  <script src="data/cases.js"></script>
+  <script src="data/essays.js"></script>
+  <script src="data/quizzes.js"></script>
+  <script src="data/flashcards.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
