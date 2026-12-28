@@ -473,7 +473,7 @@ button, input, textarea, select {
 .main-content {
   flex: 1;
   min-width: 0;
-  padding: 28px 36px 72px;
+  padding: 28px 36px 120px;
   max-width: 1120px;
   margin: 0 auto;
   width: 100%;
@@ -1614,48 +1614,146 @@ mark.hl.has-note::after {
   font-weight: 700;
 }
 
-/* Floating Highlighter Toolbar */
-.hl-toolbar {
+/* Independent Bottom Highlighter Dock (Zero OS Copy-Bar Collision) */
+.hl-dock {
   position: fixed;
-  z-index: 90;
+  left: 50%;
+  bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 88;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100vw - 20px);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.hl-dock-status {
+  background: rgba(20, 40, 66, 0.94);
+  color: #F4EFE6;
+  font-size: 12.5px;
+  line-height: 1.4;
+  padding: 6px 14px;
+  border-radius: 999px;
+  box-shadow: 0 6px 18px rgba(15, 28, 46, 0.25);
+  max-width: min(640px, calc(100vw - 24px));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.hl-dock-status.selection-ready {
+  background: #266B54;
+  color: #fff;
+}
+
+.hl-dock-bar {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 6px 8px;
-  background: var(--navy-dark);
+  padding: 7px 10px;
+  background: rgba(20, 40, 66, 0.96);
+  backdrop-filter: blur(10px);
   color: #fff;
   border-radius: 999px;
-  box-shadow: 0 10px 28px rgba(15, 28, 46, 0.32);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  user-select: none;
-  animation: hlPop 0.14s ease-out;
+  box-shadow: 0 12px 30px rgba(15, 28, 46, 0.34);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  overflow-x: auto;
+  max-width: calc(100vw - 20px);
+  scrollbar-width: none;
 }
+.hl-dock-bar::-webkit-scrollbar { display: none; }
 
-@keyframes hlPop {
-  from { opacity: 0; transform: translateY(5px) scale(0.96); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-
-.hl-color-btn,
-.hl-action-btn {
+.hl-dock-btn {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  border: none;
+  border: 1.5px solid transparent;
   background: transparent;
   color: #fff;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
-  padding: 5px 9px;
+  padding: 7px 11px;
   border-radius: 999px;
   cursor: pointer;
   white-space: nowrap;
-  transition: background 0.14s;
+  transition: all 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.hl-color-btn:hover,
-.hl-action-btn:hover {
-  background: rgba(255, 255, 255, 0.16);
+.hl-dock-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.hl-dock-btn.active-tool {
+  background: rgba(255, 255, 255, 0.22);
+  border-color: #FFE45E;
+  box-shadow: 0 0 0 2px rgba(255, 228, 94, 0.2);
+}
+
+.hl-pen-toggle.pen-on {
+  background: var(--seal);
+  border-color: #ffbeb5;
+  color: #fff;
+}
+
+.hl-collapse-btn {
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 12px;
+  padding: 6px 9px;
+}
+
+.hl-expand-fab {
+  position: fixed;
+  right: 18px;
+  bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+  z-index: 88;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: var(--navy-dark);
+  color: #fff;
+  padding: 10px 16px;
+  border-radius: 999px;
+  font-size: 13.5px;
+  font-weight: 700;
+  box-shadow: 0 8px 24px rgba(15, 28, 46, 0.3);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.hl-expand-fab:hover {
+  background: var(--navy);
+}
+
+/* Tablet Pen Tap Mode: prevents iPadOS/Android native Copy callout while tapping sentences */
+.pen-mode-active [data-hl-scope-type] {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.pen-mode-active [data-hl-scope-type] textarea,
+.pen-mode-active [data-hl-scope-type] input {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+
+.pen-mode-active .hl-sent {
+  cursor: pointer;
+  border-radius: 4px;
+  transition: background-color 0.12s ease;
+}
+
+.pen-mode-active .hl-sent:hover,
+.pen-mode-active .hl-sent:active {
+  background-color: rgba(255, 228, 94, 0.34);
 }
 
 .hl-divider {
@@ -1663,6 +1761,7 @@ mark.hl.has-note::after {
   height: 18px;
   background: rgba(255, 255, 255, 0.22);
   margin: 0 2px;
+  flex-shrink: 0;
 }
 
 .hl-swatch {
@@ -1886,14 +1985,15 @@ mark.hl.has-note::after {
     padding: 5px 10px;
     font-size: 12.5px;
   }
-  .hl-toolbar {
-    max-width: calc(100vw - 16px);
-    padding: 5px 6px;
+  .main-content {
+    padding: 18px 16px 128px;
+  }
+  .hl-dock-bar {
+    padding: 6px 7px;
     gap: 2px;
   }
-  .hl-color-btn,
-  .hl-action-btn {
-    padding: 5px 7px;
+  .hl-dock-btn {
+    padding: 6px 8px;
     font-size: 12px;
   }
 }
