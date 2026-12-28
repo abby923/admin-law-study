@@ -57,6 +57,9 @@
     nbTypeFilter: 'all',       // all | highlight | custom | noted
     nbColorFilter: 'all',      // all | yellow | pink | green | navy
     pendingSelection: null,    // { scopeType, scopeId, scopeLabel, quote, prefix, suffix }
+    penMode: false,            // Tablet-friendly tap-sentence highlight mode (no OS Copy popup!)
+    penTool: 'yellow',         // yellow | pink | green | note
+    dockCollapsed: false,
     editingHighlightId: null,
     modalColor: 'yellow',
     progress: loadProgress()
@@ -172,7 +175,8 @@
     else if (viewName === 'flashcards') renderFlashcards(main);
     else if (viewName === 'notebook') renderNotebook(main);
 
-    hideHlToolbar();
+    state.pendingSelection = null;
+    updateHlDockUI();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -345,7 +349,7 @@
           <div style="font-size:15px;font-weight:500;">${esc(ch.plainHook)}</div>
         </div>
         <div class="chapter-hl-strip">
-          <span>🖍️ <strong>畫重點提示：</strong>直接反白選取下方任何文字，即可畫三色螢光筆或寫下重點註解（本章已有 <strong>${chHighlights.length}</strong> 條畫線、<strong>${chCustomNotes.length}</strong> 則自訂重點）。</span>
+          <span>🖍️ <strong>獨立畫重點列（畫面下方）：</strong>平板推薦開啟<strong>「點句畫線」</strong>輕點句子直接畫（不跳拷貝列）；或反白任意字句後點畫面底部顏色（本章已有 <strong>${chHighlights.length}</strong> 條畫線、<strong>${chCustomNotes.length}</strong> 則自訂重點）。</span>
           <button class="btn btn-secondary btn-sm" id="btnOpenNotebookFromCh">打開重點筆記本 →</button>
         </div>
       </div>
@@ -1352,9 +1356,71 @@
     return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
   }
 
-  function hideHlToolbar() {
-    const tb = document.getElementById('hlToolbar');
-    if (tb) tb.classList.add('hidden');
+  function isReadableView() {
+    return state.view === 'chapter' || state.view === 'cases' || state.view === 'essays';
+  }
+
+  function updateHlDockUI() {
+    const dock = document.getElementById('hlDock');
+    const fab = document.getElementById('hlDockExpandFab');
+    const statusEl = document.getElementById('hlDockStatus');
+    const toggleBtn = document.getElementById('hlPenToggleBtn');
+    const stateText = document.getElementById('hlPenStateText');
+    const mainEl = document.getElementById('mainContent');
+
+    if (!dock || !fab) return;
+
+    if (!isReadableView()) {
+      dock.classList.add('hidden');
+      fab.classList.add('hidden');
+      if (mainEl) mainEl.classList.remove('pen-mode-active');
+      return;
+    }
+
+    if (mainEl) {
+      mainEl.classList.toggle('pen-mode-active', !!state.penMode);
+    }
+
+    // Auto-expand dock when user selects text so they can tap color right away
+    if (state.pendingSelection && state.dockCollapsed) {
+      state.dockCollapsed = false;
+    }
+
+    if (state.dockCollapsed) {
+      dock.classList.add('hidden');
+      fab.classList.remove('hidden');
+      fab.textContent = state.penMode ? '🖍️ 點句畫線中（展開）' : '🖍️ 畫重點';
+      return;
+    }
+
+    dock.classList.remove('hidden');
+    fab.classList.add('hidden');
+
+    if (toggleBtn && stateText) {
+      toggleBtn.classList.toggle('pen-on', !!state.penMode);
+      stateText.textContent = state.penMode ? '開' : '關';
+    }
+
+    dock.querySelectorAll('[data-dock-tool]').forEach(btn => {
+      btn.classList.toggle('active-tool', !!state.penMode && btn.dataset.dockTool === state.penTool);
+    });
+
+    if (statusEl) {
+      if (state.pendingSelection) {
+        const q = state.pendingSelection.quote.trim();
+        const preview = q.length > 22 ? q.slice(0, 22) + '…' : q;
+        statusEl.textContent = `✓ 已選取「${preview}」— 點下方顏色或「寫重點」即可畫線`;
+        statusEl.className = 'hl-dock-status selection-ready';
+      } else if (state.penMode) {
+        const toolName = state.penTool === 'note'
+          ? '✍️ 寫重點註解'
+          : (HL_COLOR_LABELS[state.penTool] || '螢光筆');
+        statusEl.textContent = `🖍️ 點句畫線已開啟（${toolName}）：直接輕點任一句文字即可畫重點，不觸發系統拷貝列`;
+        statusEl.className = 'hl-dock-status';
+      } else {
+        statusEl.className = 'hl-dock-status hidden';
+      }
+    }
   }
 
   function collectTextNodes(root) {
@@ -1364,7 +1430,7 @@
         if (!node.nodeValue) return NodeFilter.FILTER_REJECT;
         const p = node.parentElement;
         if (!p) return NodeFilter.FILTER_REJECT;
-        if (p.closest('textarea, input, button, .hl-toolbar, .modal-backdrop, .chapter-hl-strip')) {
+        if (p.closest('textarea, input, button, .hl-dock, .modal-backdrop, .chapter-hl-strip')) {
           return NodeFilter.FILTER_REJECT;
         }
         return NodeFilter.FILTER_ACCEPT;
@@ -1410,16 +1476,58 @@
     return idx;
   }
 
+  function wrapTappableSentencesInScope(scopeEl) {
+    const walker = document.createTreeWalker(scopeEl, NodeFilter.SHOW_TEXT, {
+      acceptNode(node) {
+        if (!node.nodeValue || node.nodeValue.trim().length < 2) return NodeFilter.FILTER_REJECT;
+        const p = node.parentElement;
+        if (!p) return NodeFilter.FILTER_REJECT;
+        if (p.closest('mark.hl, span.hl-sent, textarea, input, button, .badge, .statute-chip, .chapter-hl-strip, .chapter-breadcrumb, .case-meta, .case-steps-controls, .chapter-footer-nav, .section-heading, h1, label')) {
+          return NodeFilter.FILTER_REJECT;
+        }
+        return NodeFilter.FILTER_ACCEPT;
+      }
+    });
+    const textNodes = [];
+    let cur;
+    while ((cur = walker.nextNode())) textNodes.push(cur);
+
+    const sentenceRegex = /[^。！？；\n]+[。！？；]?/g;
+    textNodes.forEach(tn => {
+      const val = tn.nodeValue;
+      const parts = val.match(sentenceRegex);
+      if (!parts || !parts.length) return;
+      const frag = document.createDocumentFragment();
+      let pos = 0;
+      parts.forEach(seg => {
+        const idx = val.indexOf(seg, pos);
+        if (idx > pos) {
+          frag.appendChild(document.createTextNode(val.slice(pos, idx)));
+        }
+        if (seg.trim().length >= 2) {
+          const span = document.createElement('span');
+          span.className = 'hl-sent';
+          span.textContent = seg;
+          frag.appendChild(span);
+        } else {
+          frag.appendChild(document.createTextNode(seg));
+        }
+        pos = idx + seg.length;
+      });
+      if (pos < val.length) {
+        frag.appendChild(document.createTextNode(val.slice(pos)));
+      }
+      if (tn.parentNode) tn.parentNode.replaceChild(frag, tn);
+    });
+  }
+
   function applyHighlightsInContainer(container) {
     const allHl = state.progress.highlights || [];
-    if (!allHl.length) return;
-
     const scopes = container.querySelectorAll('[data-hl-scope-type]');
     scopes.forEach(scopeEl => {
       const sType = scopeEl.dataset.hlScopeType;
       const sId = scopeEl.dataset.hlScopeId;
       const list = allHl.filter(h => h.scopeType === sType && String(h.scopeId) === String(sId));
-      if (!list.length) return;
 
       list.forEach(hl => {
         const { nodes, fullText } = collectTextNodes(scopeEl);
@@ -1452,7 +1560,28 @@
           mark.appendChild(targetNode);
         });
       });
+
+      if (state.penMode) {
+        wrapTappableSentencesInScope(scopeEl);
+      }
     });
+
+    updateHlDockUI();
+  }
+
+  function buildSelectionInfoFromScope(scopeEl, quote) {
+    const { fullText } = collectTextNodes(scopeEl);
+    const idx = fullText.indexOf(quote);
+    const prefix = idx > 0 ? fullText.slice(Math.max(0, idx - 18), idx) : '';
+    const suffix = idx !== -1 ? fullText.slice(idx + quote.length, idx + quote.length + 18) : '';
+    return {
+      scopeType: scopeEl.dataset.hlScopeType,
+      scopeId: scopeEl.dataset.hlScopeId,
+      scopeLabel: scopeEl.dataset.hlScopeLabel || '',
+      quote,
+      prefix,
+      suffix
+    };
   }
 
   function captureCurrentSelection() {
@@ -1466,52 +1595,25 @@
     const endEl = range.endContainer.nodeType === 1 ? range.endContainer : range.endContainer.parentElement;
     if (!startEl || !endEl) return null;
 
-    if (startEl.closest('textarea, input, button, .hl-toolbar, .modal-backdrop, .chapter-hl-strip')) return null;
+    if (startEl.closest('textarea, input, button, .hl-dock, .modal-backdrop, .chapter-hl-strip')) return null;
 
     const scopeA = startEl.closest('[data-hl-scope-type]');
     const scopeB = endEl.closest('[data-hl-scope-type]');
     if (!scopeA || scopeA !== scopeB) return null;
 
-    const { fullText } = collectTextNodes(scopeA);
-    const quote = text;
-    const idx = fullText.indexOf(quote);
-    const prefix = idx > 0 ? fullText.slice(Math.max(0, idx - 18), idx) : '';
-    const suffix = idx !== -1 ? fullText.slice(idx + quote.length, idx + quote.length + 18) : '';
-
-    return {
-      rect: range.getBoundingClientRect(),
-      scopeType: scopeA.dataset.hlScopeType,
-      scopeId: scopeA.dataset.hlScopeId,
-      scopeLabel: scopeA.dataset.hlScopeLabel || '',
-      quote,
-      prefix,
-      suffix
-    };
+    return buildSelectionInfoFromScope(scopeA, text);
   }
 
-  function showHlToolbarForSelection() {
+  function syncSelectionToDock() {
+    if (!isReadableView() || state.penMode) return;
     const info = captureCurrentSelection();
-    if (!info || !info.rect || (info.rect.width === 0 && info.rect.height === 0)) {
-      hideHlToolbar();
-      return;
-    }
     state.pendingSelection = info;
-    const tb = document.getElementById('hlToolbar');
-    tb.classList.remove('hidden');
-
-    const tbRect = tb.getBoundingClientRect();
-    let left = info.rect.left + info.rect.width / 2 - tbRect.width / 2;
-    let top = info.rect.top - tbRect.height - 10;
-    if (top < 72) top = info.rect.bottom + 10;
-    left = Math.max(8, Math.min(left, window.innerWidth - tbRect.width - 8));
-
-    tb.style.left = `${Math.round(left)}px`;
-    tb.style.top = `${Math.round(top)}px`;
+    updateHlDockUI();
   }
 
-  function saveNewHighlight(color, noteText) {
-    if (!state.pendingSelection) return;
-    const p = state.pendingSelection;
+  function saveNewHighlight(color, noteText, explicitInfo) {
+    const p = explicitInfo || state.pendingSelection;
+    if (!p) return;
     state.progress.highlights = state.progress.highlights || [];
     state.progress.highlights.unshift({
       id: genId('hl'),
@@ -1527,8 +1629,7 @@
     });
     saveProgress();
     state.pendingSelection = null;
-    window.getSelection()?.removeAllRanges();
-    hideHlToolbar();
+    try { window.getSelection()?.removeAllRanges(); } catch (e) {}
     refreshCurrentViewPreservingScroll();
     showToast(noteText && noteText.trim() ? '已畫重點並儲存註解 ✍️' : '已畫上螢光筆重點 🖍️');
   }
@@ -1602,64 +1703,132 @@
 
   function setupHighlighterSystem() {
     let selTimer = null;
-    const scheduleToolbar = () => {
+    let touchingDock = false;
+
+    const scheduleSync = delay => {
       clearTimeout(selTimer);
-      selTimer = setTimeout(showHlToolbarForSelection, 120);
+      selTimer = setTimeout(() => {
+        if (touchingDock) return;
+        syncSelectionToDock();
+      }, delay);
     };
 
     document.addEventListener('mouseup', e => {
-      if (e.target.closest('#hlToolbar, #hlModalBackdrop')) return;
-      scheduleToolbar();
+      if (e.target.closest('#hlDock, #hlModalBackdrop')) return;
+      scheduleSync(80);
     });
 
     document.addEventListener('touchend', e => {
-      if (e.target.closest('#hlToolbar, #hlModalBackdrop')) return;
-      clearTimeout(selTimer);
-      selTimer = setTimeout(showHlToolbarForSelection, 260);
+      if (e.target.closest('#hlDock, #hlModalBackdrop')) return;
+      scheduleSync(220);
     });
 
     document.addEventListener('selectionchange', () => {
+      if (touchingDock || state.penMode) return;
       const sel = window.getSelection();
       if (!sel || sel.isCollapsed) {
-        hideHlToolbar();
-      } else {
+        // Brief delay so tapping dock button on iPad Safari can still use cached pendingSelection
         clearTimeout(selTimer);
-        selTimer = setTimeout(showHlToolbarForSelection, 320);
+        selTimer = setTimeout(() => {
+          if (touchingDock) return;
+          const s2 = window.getSelection();
+          if (!s2 || s2.isCollapsed) {
+            state.pendingSelection = null;
+            updateHlDockUI();
+          }
+        }, 280);
+      } else {
+        scheduleSync(160);
       }
     });
 
-    document.addEventListener('mousedown', e => {
-      if (e.target.closest('#hlToolbar')) {
-        e.preventDefault(); // Keep text selection intact when clicking toolbar
-      }
+    const dockEl = document.getElementById('hlDock');
+    const keepSelectionGuard = e => {
+      touchingDock = true;
+      if (e.type === 'mousedown') e.preventDefault();
+      setTimeout(() => { touchingDock = false; }, 350);
+    };
+    dockEl.addEventListener('mousedown', keepSelectionGuard);
+    dockEl.addEventListener('touchstart', keepSelectionGuard, { passive: true });
+
+    // Toggle Pen Tap Mode (ideal for iPad/tablets — zero OS Copy popup!)
+    document.getElementById('hlPenToggleBtn').addEventListener('click', () => {
+      state.penMode = !state.penMode;
+      state.pendingSelection = null;
+      try { window.getSelection()?.removeAllRanges(); } catch (e) {}
+      refreshCurrentViewPreservingScroll();
+      showToast(state.penMode
+        ? '已開啟「點句畫線模式」：直接輕點任一句文字即可畫重點！'
+        : '已關閉點句畫線模式（回復一般反白閱讀）');
     });
 
-    // Click existing <mark> to edit/delete
-    document.getElementById('mainContent').addEventListener('click', e => {
-      const mark = e.target.closest('mark.hl[data-hl-id]');
-      if (!mark) return;
-      const sel = window.getSelection();
-      if (sel && !sel.isCollapsed) return; // User is selecting text, not clicking
-      const hl = (state.progress.highlights || []).find(h => h.id === mark.dataset.hlId);
-      if (hl) {
-        hideHlToolbar();
-        openHlModal({ mode: 'edit', highlight: hl });
-      }
+    // Collapse / Expand Independent Dock
+    document.getElementById('hlDockCollapseBtn').addEventListener('click', () => {
+      state.dockCollapsed = true;
+      updateHlDockUI();
+    });
+    document.getElementById('hlDockExpandFab').addEventListener('click', () => {
+      state.dockCollapsed = false;
+      updateHlDockUI();
     });
 
-    // Toolbar quick color buttons
-    document.querySelectorAll('#hlToolbar [data-hl-color]').forEach(btn => {
+    // Dock tool buttons (Yellow / Pink / Green / Note)
+    dockEl.querySelectorAll('[data-dock-tool]').forEach(btn => {
       btn.addEventListener('click', () => {
-        saveNewHighlight(btn.dataset.hlColor, '');
+        const tool = btn.dataset.dockTool;
+        const activeSel = state.pendingSelection || captureCurrentSelection();
+
+        // Case 1: User already dragged & selected text -> apply immediately!
+        if (activeSel) {
+          if (tool === 'note') {
+            openHlModal({ mode: 'new', selectionInfo: activeSel });
+          } else {
+            saveNewHighlight(tool, '', activeSel);
+          }
+          return;
+        }
+
+        // Case 2: No text selected -> switch Pen Tap Mode ON with this tool!
+        const wasOff = !state.penMode;
+        state.penMode = true;
+        state.penTool = tool;
+        if (wasOff) {
+          refreshCurrentViewPreservingScroll();
+        } else {
+          updateHlDockUI();
+        }
+        const label = tool === 'note' ? '✍️ 寫重點' : (HL_COLOR_LABELS[tool] || '螢光筆');
+        showToast(`已切換「${label}」— 直接輕點任一句話即可畫重點！`);
       });
     });
 
-    // Toolbar "寫重點" button
-    document.getElementById('hlAddNoteBtn').addEventListener('click', () => {
-      const info = state.pendingSelection || captureCurrentSelection();
-      if (!info) return;
-      hideHlToolbar();
-      openHlModal({ mode: 'new', selectionInfo: info });
+    // Click inside mainContent: edit existing <mark> OR tap sentence in Pen Mode
+    document.getElementById('mainContent').addEventListener('click', e => {
+      const mark = e.target.closest('mark.hl[data-hl-id]');
+      if (mark) {
+        const sel = window.getSelection();
+        if (!state.penMode && sel && !sel.isCollapsed) return;
+        const hl = (state.progress.highlights || []).find(h => h.id === mark.dataset.hlId);
+        if (hl) {
+          openHlModal({ mode: 'edit', highlight: hl });
+        }
+        return;
+      }
+
+      if (state.penMode) {
+        const sent = e.target.closest('span.hl-sent');
+        if (!sent) return;
+        const scopeEl = sent.closest('[data-hl-scope-type]');
+        if (!scopeEl) return;
+        const quote = sent.textContent.trim();
+        if (quote.length < 2) return;
+        const info = buildSelectionInfoFromScope(scopeEl, quote);
+        if (state.penTool === 'note') {
+          openHlModal({ mode: 'new', selectionInfo: info });
+        } else {
+          saveNewHighlight(state.penTool, '', info);
+        }
+      }
     });
 
     // Modal controls
