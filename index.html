@@ -88,20 +88,35 @@
     </div>
   </div>
 
-  <!-- Floating Text Selection Highlighter Toolbar -->
-  <div id="hlToolbar" class="hl-toolbar hidden" role="toolbar" aria-label="畫重點工具列">
-    <button class="hl-color-btn" data-hl-color="yellow" title="黃色螢光筆（必考重點）">
-      <span class="hl-swatch swatch-yellow"></span>黃色
-    </button>
-    <button class="hl-color-btn" data-hl-color="pink" title="粉紅螢光筆（陷阱提醒）">
-      <span class="hl-swatch swatch-pink"></span>陷阱
-    </button>
-    <button class="hl-color-btn" data-hl-color="green" title="綠色螢光筆（關鍵法條）">
-      <span class="hl-swatch swatch-green"></span>法條
-    </button>
-    <span class="hl-divider"></span>
-    <button class="hl-action-btn" id="hlAddNoteBtn" title="畫重點並寫下自己的註解或口訣">✍️ 寫重點</button>
+  <!-- Independent Bottom Highlighter Dock (never overlaps iPad/Android OS Copy bar) -->
+  <div id="hlDock" class="hl-dock hidden" role="region" aria-label="獨立畫重點工具列">
+    <div id="hlDockStatus" class="hl-dock-status hidden"></div>
+    <div class="hl-dock-bar">
+      <button id="hlPenToggleBtn" class="hl-dock-btn hl-pen-toggle" type="button" title="開啟後直接輕點句子畫重點，不觸發系統拷貝列">
+        🖍️ 點句畫線：<strong id="hlPenStateText">關</strong>
+      </button>
+      <span class="hl-divider"></span>
+      <button class="hl-dock-btn hl-color-btn" data-dock-tool="yellow" type="button" title="黃色螢光筆（必考重點）">
+        <span class="hl-swatch swatch-yellow"></span>黃色
+      </button>
+      <button class="hl-dock-btn hl-color-btn" data-dock-tool="pink" type="button" title="粉紅螢光筆（陷阱提醒）">
+        <span class="hl-swatch swatch-pink"></span>陷阱
+      </button>
+      <button class="hl-dock-btn hl-color-btn" data-dock-tool="green" type="button" title="綠色螢光筆（關鍵法條）">
+        <span class="hl-swatch swatch-green"></span>法條
+      </button>
+      <button class="hl-dock-btn hl-action-btn" data-dock-tool="note" type="button" title="畫重點並寫註解或口訣">
+        ✍️ 寫重點
+      </button>
+      <span class="hl-divider"></span>
+      <button id="hlDockCollapseBtn" class="hl-dock-btn hl-collapse-btn" type="button" title="收合畫重點工具列">收合</button>
+    </div>
   </div>
+
+  <!-- Compact Floating Pill when Highlighter Dock is Collapsed -->
+  <button id="hlDockExpandFab" class="hl-expand-fab hidden" type="button" title="展開獨立畫重點工具列">
+    🖍️ 畫重點
+  </button>
 
   <!-- Existing Highlight Inspector / Editor Modal -->
   <div id="hlModalBackdrop" class="modal-backdrop hidden">
